@@ -48,6 +48,15 @@ world := ecs.NewWorld()
 
 A `World` owns all entities, archetypes and resources. Worlds are independent; they share only the component registry. A `World` is not safe for concurrent use.
 
+`World.Revision()` returns a `uint64` that changes on every structural change: `NewEntity`, `DeleteEntity`, and any `SetComp`/`RemoveComp` (or view `Set`/`Remove`) that adds or removes a component. An in-place `SetComp`, a write through a component pointer and resource changes leave it unchanged. Compare two values to learn whether entities or their component sets may have changed since a cached state was built:
+
+```go
+if rev := world.Revision(); rev != cachedRev {
+    rebuildCache(world)
+    cachedRev = rev
+}
+```
+
 ## Entities
 
 ```go
