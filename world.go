@@ -51,6 +51,15 @@ func (w *World) IsAlive(e Entity) bool {
 	return ok
 }
 
+// Revision returns a counter that changes on every structural change of w:
+// an entity created or deleted, or a component added to or removed from an
+// entity. Writes through a component pointer, an in-place SetComp and
+// resource changes leave it unchanged. Callers compare two values for
+// equality to learn whether the set of entities or their component sets may
+// have changed; the counter has no other meaning and is not persisted. O(1),
+// never panics.
+func (w *World) Revision() uint64 { return w.revision }
+
 // record returns the live Record for e. Every method that needs e's current
 // location calls this first, so the stale-entity panic always happens before
 // any mutation.

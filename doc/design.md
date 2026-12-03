@@ -41,7 +41,7 @@ Plus the world's `revision` counter and a set of reused scratch buffers. Views (
 - **Validate first, then mutate.** `NewEntity` and `SetComp` check the entity, every value (non-pointer struct, registered, no duplicates) before touching anything, and never modify the caller's slice.
 - **At most one move.** `SetComp` with several new components computes the target set once and moves the row once; `View.Set` and `View.Remove` do the same for the view's set.
 - **In place when possible.** `SetComp` of components the entity already has writes in place.
-- **The revision** is a `uint64` bumped on every structural change and on nothing else. No-op calls (`SetComp` in place, `RemoveComp` of absent components) must not bump it, so a caller may always call `SetComp(e, all...)` followed by `RemoveComp(e, absent...)` to bring an entity to a known shape, and doing that in place is allowed during `Each`.
+- **The revision** is a `uint64` bumped on every structural change and on nothing else; `World.Revision` exposes it read-only, so caches outside the module (such as a broad phase of entities that rarely change) can tell when to rebuild. No-op calls (`SetComp` in place, `RemoveComp` of absent components) must not bump it, so a caller may always call `SetComp(e, all...)` followed by `RemoveComp(e, absent...)` to bring an entity to a known shape, and doing that in place is allowed during `Each`.
 - `DeleteEntity` must be correct for any row order, so a loader can roll back by deleting the entities it created, in any order.
 
 ## Iteration
