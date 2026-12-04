@@ -40,6 +40,12 @@ func Without[T any]() Filter                               // excludes archetype
 func (w *World) Query(ids ...ComponentID) Query             // empty = all archetypes; duplicate ids panic
 type Query struct{ /* pointer to shared state; zero value panics */ }
 func (q Query) Each() iter.Seq2[Entity, []any]
+func (q Query) Without(ids ...ComponentID) Query            // new Query; panics like Query, plus required-and-excluded
+func (q Query) Cursor() QueryCursor                         // pull-style iteration, 0 allocs
+type QueryCursor struct{ /* small value; zero value is exhausted */ }
+func (c *QueryCursor) Next() bool
+func (c *QueryCursor) Entity() Entity
+func (c *QueryCursor) Comp(i int) any
 
 // generic single-type helpers (generic.go); register T on first use
 func GetComp[T any](w *World, e Entity) *T
@@ -84,11 +90,11 @@ Each message is the stable text below, optionally followed by `: <detail>` (type
 | `ecs: component must be a non-pointer struct` | `RegisterComp` or first generic use with a non-struct; pointer value to `NewEntity`/`SetComp` |
 | `ecs: component registry capacity exceeded` | more than 4096 components |
 | `ecs: component not registered` | low-level only: value of unregistered type, or unknown `ComponentID` |
-| `ecs: duplicate component` | same component twice in `NewEntity`/`SetComp`/`NewViewN`/`World.Query` |
-| `ecs: component both required and excluded` | `NewViewN` with `Without[T]` for one of its own types |
+| `ecs: duplicate component` | same component twice in `NewEntity`/`SetComp`/`NewViewN`/`World.Query`/`Query.Without` |
+| `ecs: component both required and excluded` | `NewViewN` with `Without[T]` for one of its own types; `Query.Without` with a required id |
 | `ecs: zero Filter` | `NewViewN` with an `ecs.Filter{}` not made by `Without` |
 | `ecs: invalid or stale entity` | deleted, never created, out-of-range or zero `Entity` |
 | `ecs: entity does not have component` | `GetComp`, `View.Get` on a missing component |
-| `ecs: query invalidated by world mutation` | structural change during `Each` |
+| `ecs: query invalidated by world mutation` | structural change during `Each` or between `QueryCursor.Next` calls |
 | `ecs: not bound to a world` | zero `Query` or zero `View` |
 | `ecs: resource not set` | `GetResource` |
