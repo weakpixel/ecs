@@ -144,6 +144,21 @@ Rules:
 - Breaking out of the loop early is fine.
 - The zero `Query` has no world and panics with `ecs: not bound to a world` when iterated.
 
+`q.Without(ids...)` returns a new `Query` that also drops every entity having any of `ids`, decided once per archetype like a view's `Without` filter. The receiver keeps working unchanged; calls chain (`q.Without(a).Without(b)`). An ID the query requires panics with `ecs: component both required and excluded`, an ID given twice or already excluded with `ecs: duplicate component`.
+
+`q.Cursor()` iterates pull-style, for callers that cannot use a range loop, such as an interpreter that runs one loop step at a time. It visits the same entities in the same order as `Each` and allocates nothing:
+
+```go
+cur := q.Cursor()
+for cur.Next() {
+    pos := cur.Comp(0).(*Position)
+    pos.X++
+    _ = cur.Entity()
+}
+```
+
+A `QueryCursor` is a small value with its own position, so any number of cursors may run at once, nested or not. The same mutation rule applies: a structural change between two `Next` calls makes the next `Next` panic with `ecs: query invalidated by world mutation`, and stopping without calling `Next` again is fine. The zero `QueryCursor` is exhausted.
+
 ## Resources
 
 Resources are singleton values stored on the `World` and keyed by type. They are not components and are not attached to entities. The resource functions are generic, need no registration, and follow the same `Get`/`GetOrNil`/`Has`/`Set`/`Remove` convention as components. See [Resources in the generic API](api-generic.md#resources).
@@ -156,12 +171,12 @@ The API panics on programmer errors instead of returning errors. Each message st
 | --- | --- |
 | `ecs: component must be a non-pointer struct: <type>` | `RegisterComp` or first generic use with a non-struct `T`; a pointer value passed to `NewEntity` or `SetComp` (detail `<nil>` for a `nil` value). |
 | `ecs: component registry capacity exceeded: max 4096` | More than 4096 registered components. |
-| `ecs: component not registered: <type> or ComponentID(<id>)` | Low-level API only: `<type>` for a value of an unregistered type (`NewEntity`, `SetComp`), `ComponentID(<id>)` for an unknown ID (`GetComp`, `GetCompOrNil`, `HasComp`, `RemoveComp`, `World.Query`). |
-| `ecs: duplicate component` | The same component twice in one `NewEntity`, `SetComp`, `NewViewN` (type parameters, or two `Without` filters) or `World.Query` call; detail is the type. |
-| `ecs: component both required and excluded` | `NewViewN` with a `Without[T]` filter for one of its own type parameters; detail is the type. |
+| `ecs: component not registered: <type> or ComponentID(<id>)` | Low-level API only: `<type>` for a value of an unregistered type (`NewEntity`, `SetComp`), `ComponentID(<id>)` for an unknown ID (`GetComp`, `GetCompOrNil`, `HasComp`, `RemoveComp`, `World.Query`, `Query.Without`). |
+| `ecs: duplicate component` | The same component twice in one `NewEntity`, `SetComp`, `NewViewN` (type parameters, or two `Without` filters) or `World.Query` call, or an ID that `Query.Without` already excludes; detail is the type. |
+| `ecs: component both required and excluded` | `NewViewN` with a `Without[T]` filter for one of its own type parameters, or `Query.Without` with an ID the query requires; detail is the type. |
 | `ecs: zero Filter` | `NewViewN` with an `ecs.Filter{}` that was not made by `Without`. |
 | `ecs: invalid or stale entity: <entity>` | Using a deleted, never-created or zero `Entity`; detail is `%+v` of the handle, e.g. `{ID:3 Generation:2}`. |
 | `ecs: entity does not have component` | `GetComp` or `View.Get` for a missing component. |
-| `ecs: query invalidated by world mutation` | Structural change while iterating with `Each`. |
-| `ecs: not bound to a world` | Using a zero `Query` or zero `View`. |
+| `ecs: query invalidated by world mutation` | Structural change while iterating with `Each`, or between two `QueryCursor.Next` calls. |
+| `ecs: not bound to a world` | Using a zero `Query` (`Each`, `Without`, `Cursor`) or zero `View`. |
 | `ecs: resource not set: <type>` | `GetResource[T]` for a resource that was never set or was removed; detail is `T`. |

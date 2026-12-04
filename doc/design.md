@@ -46,10 +46,11 @@ Plus the world's `revision` counter and a set of reused scratch buffers. Views (
 
 ## Iteration
 
-- **Incremental match cache.** A `Query` or view remembers how many archetypes it has scanned and on each `Each` checks only archetypes added since. Archetypes with zero rows are skipped. A view's filters (`Without`) are decided in the same check, so an excluded archetype never enters the cache and the row loop has no per-entity test.
+- **Incremental match cache.** A `Query` or view remembers how many archetypes it has scanned and on each `Each` checks only archetypes added since. Archetypes with zero rows are skipped. A view's filters and a query's `Without` are decided in the same check, so an excluded archetype never enters the cache and the row loop has no per-entity test.
 - **Columns resolved per archetype**, then a tight loop over rows.
 - **Reused buffers.** The `[]any` of an untyped query and the column buffer of a view are sized once and reused. A nested iteration of the *same* query or view allocates its own buffers, because the outer loop still uses the shared ones; that is the only allocation `Each` can make.
 - **Revision check after `yield`.** The revision is recorded at the start; after `yield` returns true, a changed revision panics with `ecs: query invalidated by world mutation`. When `yield` returns false the loop returns without checking, so "find, mutate, break" is legal.
+- **Pull cursors hold only a position.** A `QueryCursor` is the query state plus an archetype index, a row and the revision it last saw; it resolves the column per `Comp` call (an O(1) index), so it needs no buffer and any number can run nested.
 - **Views are small values** holding a pointer to shared state (`viewState`), so copies share the cache. The match cache is built lazily on the first `Each`, and the spawn archetype on the first `NewEntity`, so a view used only for `Get`/`Set` pays for neither.
 
 ## Typed API generation
