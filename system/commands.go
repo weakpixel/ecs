@@ -6,6 +6,7 @@ type commandKind uint8
 
 const (
 	cmdSpawn commandKind = iota
+	cmdSpawnReserved
 	cmdDespawn
 	cmdDo
 )
@@ -48,9 +49,20 @@ func (c *Commands) Spawn(values ...any) {
 	c.queue = append(c.queue, command{kind: cmdSpawn, values: values})
 }
 
-// Despawn queues w.DeleteEntity(e). If e is no longer alive when the command
-// is applied (for example it was despawned twice in one stage) the command
-// is skipped rather than panicking.
+// SpawnReserved queues w.SpawnReserved(e, values...) for e from
+// w.ReserveEntity, which a system may call while views iterate. So a system
+// can hand out, store or queue changes for the entity of a spawn before it
+// exists. The values are not copied, as for Spawn. If e is no longer
+// reserved when the command is applied (a Despawn released it first) the
+// command is skipped.
+func (c *Commands) SpawnReserved(e ecs.Entity, values ...any) {
+	c.queue = append(c.queue, command{kind: cmdSpawnReserved, entity: e, values: values})
+}
+
+// Despawn queues w.DeleteEntity(e). If e is neither alive nor reserved when
+// the command is applied (for example it was despawned twice in one stage)
+// the command is skipped rather than panicking. A reserved e is released, so
+// a queued SpawnReserved for it after that is skipped.
 func (c *Commands) Despawn(e ecs.Entity) {
 	c.queue = append(c.queue, command{kind: cmdDespawn, entity: e})
 }
@@ -81,8 +93,12 @@ func (c *Commands) Apply(w *ecs.World) {
 		switch cmd.kind {
 		case cmdSpawn:
 			w.NewEntity(cmd.values...)
+		case cmdSpawnReserved:
+			if w.IsReserved(cmd.entity) {
+				w.SpawnReserved(cmd.entity, cmd.values...)
+			}
 		case cmdDespawn:
-			if w.IsAlive(cmd.entity) {
+			if w.IsAlive(cmd.entity) || w.IsReserved(cmd.entity) {
 				w.DeleteEntity(cmd.entity)
 			}
 		case cmdDo:

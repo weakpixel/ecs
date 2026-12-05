@@ -79,10 +79,16 @@ func (w *World) record(e Entity) *entities.Record {
 // starts zeroed, matching storage.Archetype.AppendRow.
 func (w *World) spawnIn(arch *storage.Archetype) (Entity, int) {
 	se, rec := w.entities.Alloc()
+	return entityFromStorage(se), placeIn(se, rec, arch)
+}
+
+// placeIn appends a zeroed row for se to arch and points rec at it,
+// returning the row.
+func placeIn(se storage.Entity, rec *entities.Record, arch *storage.Archetype) int {
 	row := arch.AppendRow(se)
 	rec.Arch = arch
 	rec.Row = int32(row)
-	return entityFromStorage(se), row
+	return row
 }
 
 // moveTo moves the entity currently described by rec into dst and updates
@@ -129,10 +135,15 @@ func (w *World) NewEntity(values ...any) Entity {
 }
 
 // DeleteEntity removes e and invalidates every handle to it, including e
-// itself.
+// itself. A reserved e (see ReserveEntity) is released without becoming
+// alive; that is no structural change, so Revision stays.
 //
 // Panics with "ecs: invalid or stale entity: <e>" if e is already stale.
 func (w *World) DeleteEntity(e Entity) {
+	if w.IsReserved(e) {
+		w.entities.Free(e.toStorage())
+		return
+	}
 	rec := w.record(e)
 	moved, ok := rec.Arch.RemoveRow(int(rec.Row))
 	if ok {

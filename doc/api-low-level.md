@@ -77,13 +77,32 @@ The zero `Entity{}` is never a live handle, so use it as "no entity" in struct f
 | Method | Description |
 | --- | --- |
 | `NewEntity(values ...any) Entity` | Creates an entity holding the given component values (stored inline in the archetype). Each value's dynamic type selects the component. Panics on duplicate or unregistered types. |
-| `DeleteEntity(e Entity)` | Removes the entity and invalidates all handles to it. Panics if `e` is stale. |
+| `DeleteEntity(e Entity)` | Removes the entity and invalidates all handles to it; releases a reserved `e` (below). Panics if `e` is stale. |
 | `IsAlive(e Entity) bool` | Reports whether `e` is a current live handle. Never panics. |
 
 ```go
 e := world.NewEntity(Position{X: 1, Y: 2}, Velocity{X: 3, Y: 4})
 world.DeleteEntity(e)
 fmt.Println(world.IsAlive(e)) // false
+```
+
+### Reserved entities
+
+A reserved entity is a handle whose entity does not exist yet. Reserve it when code needs the handle before it may create the entity, such as a system that queues a spawn with `Commands` (see [api-systems.md](api-systems.md#commands)).
+
+| Method | Description |
+| --- | --- |
+| `ReserveEntity() Entity` | Returns a new handle with no archetype. `IsAlive` reports `false` for it. Touches no archetype and leaves `Revision` unchanged, so it is allowed while a view iterates. |
+| `IsReserved(e Entity) bool` | Reports whether `e` is reserved: neither spawned nor deleted yet. Never panics. |
+| `SpawnReserved(e Entity, values ...any)` | Creates the entity `e` holding the values, like `NewEntity`. Panics if `e` is not reserved. |
+
+`DeleteEntity` on a reserved handle releases it without creating the entity, and `Revision` stays the same. A reserved handle that is never spawned or deleted keeps its slot.
+
+```go
+e := world.ReserveEntity()
+fmt.Println(world.IsAlive(e)) // false
+world.SpawnReserved(e, Position{X: 1, Y: 2})
+fmt.Println(world.IsAlive(e)) // true
 ```
 
 ## Component access
@@ -176,6 +195,7 @@ The API panics on programmer errors instead of returning errors. Each message st
 | `ecs: component both required and excluded` | `NewViewN` with a `Without[T]` filter for one of its own type parameters, or `Query.Without` with an ID the query requires; detail is the type. |
 | `ecs: zero Filter` | `NewViewN` with an `ecs.Filter{}` that was not made by `Without`. |
 | `ecs: invalid or stale entity: <entity>` | Using a deleted, never-created or zero `Entity`; detail is `%+v` of the handle, e.g. `{ID:3 Generation:2}`. |
+| `ecs: entity not reserved: <entity>` | `SpawnReserved` with a handle that `ReserveEntity` did not return, or one already spawned or deleted; detail is `%+v` of the handle. |
 | `ecs: entity does not have component` | `GetComp` or `View.Get` for a missing component. |
 | `ecs: query invalidated by world mutation` | Structural change while iterating with `Each`, or between two `QueryCursor.Next` calls. |
 | `ecs: not bound to a world` | Using a zero `Query` (`Each`, `Without`, `Cursor`) or zero `View`. |

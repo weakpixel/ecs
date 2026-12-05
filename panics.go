@@ -22,6 +22,7 @@ const (
 	panicResourceNotSetMsg   = "ecs: resource not set"
 	panicRequiredExcludedMsg = "ecs: component both required and excluded"
 	panicZeroFilterMsg       = "ecs: zero Filter"
+	panicNotReservedMsg      = "ecs: entity not reserved"
 )
 
 // panicStale panics with the stale-entity message, detailed with e's value

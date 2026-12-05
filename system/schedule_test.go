@@ -227,6 +227,35 @@ func TestDespawnWhileIterating(t *testing.T) {
 	}
 }
 
+func TestCommandsSpawnReserved(t *testing.T) {
+	w := ecs.NewWorld()
+	ecs.NewEntity1(w, Position{X: 1})
+	pos := ecs.NewView1[Position](w)
+
+	var spawned, dropped ecs.Entity
+	var s system.Schedule
+	s.Add(func(ctx *system.Context) {
+		for range pos.Each() {
+			spawned = ctx.World.ReserveEntity()
+			ctx.Commands.SpawnReserved(spawned, Position{X: 10})
+			dropped = ctx.World.ReserveEntity()
+			ctx.Commands.Despawn(dropped)
+			ctx.Commands.SpawnReserved(dropped, Position{X: 20})
+		}
+	})
+	s.Run(w, 0)
+
+	if !w.IsAlive(spawned) {
+		t.Fatalf("reserved entity %+v is not alive after Run", spawned)
+	}
+	if p := ecs.NewView1[Position](w); p.Get(spawned).X != 10 {
+		t.Fatalf("Position.X = %d, want 10", p.Get(spawned).X)
+	}
+	if w.IsAlive(dropped) || w.IsReserved(dropped) {
+		t.Fatalf("despawned reservation %+v is alive or still reserved", dropped)
+	}
+}
+
 func TestCommandsDoQueuedDuringApply(t *testing.T) {
 	w := ecs.NewWorld()
 	c := system.CommandsOf(w)

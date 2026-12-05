@@ -142,3 +142,47 @@ func TestAllocGetNoAllocs(t *testing.T) {
 		t.Fatalf("Get allocs = %v, want 0", n)
 	}
 }
+
+func TestReserve(t *testing.T) {
+	var tbl Table
+	e := tbl.Reserve()
+	if _, ok := tbl.Get(e); ok {
+		t.Fatalf("Get(reserved) = true, want false")
+	}
+	if !tbl.Reserved(e) {
+		t.Fatalf("Reserved(reserved) = false, want true")
+	}
+	if tbl.Len() != 0 {
+		t.Fatalf("Len() = %d with one reserved slot, want 0", tbl.Len())
+	}
+	if other, _ := tbl.Alloc(); other.ID == e.ID {
+		t.Fatalf("Alloc reused the reserved slot %d", e.ID)
+	}
+
+	rec := tbl.Fill(e)
+	rec.Arch = dummyArch
+	if tbl.Reserved(e) {
+		t.Fatalf("Reserved(filled) = true, want false")
+	}
+	if _, ok := tbl.Get(e); !ok {
+		t.Fatalf("Get(filled) = false, want true")
+	}
+	if tbl.Len() != 2 {
+		t.Fatalf("Len() = %d, want 2", tbl.Len())
+	}
+
+	r := tbl.Reserve()
+	tbl.Free(r)
+	if tbl.Reserved(r) {
+		t.Fatalf("Reserved(freed) = true, want false")
+	}
+	if tbl.Len() != 2 {
+		t.Fatalf("Len() after freeing a reserved slot = %d, want 2", tbl.Len())
+	}
+	if again := tbl.Reserve(); again.ID != r.ID || again.Generation != r.Generation+1 {
+		t.Fatalf("Reserve after Free = %+v, want slot %d generation %d", again, r.ID, r.Generation+1)
+	}
+	if tbl.Reserved(storage.Entity{ID: 99}) {
+		t.Fatalf("Reserved(out-of-range) = true, want false")
+	}
+}
