@@ -16,7 +16,10 @@ type Record struct {
 // slot is one entry of a Table, indexed by storage.Entity.ID.
 type slot struct {
 	gen uint32 // 0 only before the slot's first Alloc; otherwise >= 1
-	rec Record // rec.Arch == nil means the slot is free
+	rec Record // rec.Arch == nil means the slot is free or reserved
+	// reserved marks a slot handed out by Reserve whose entity has no
+	// archetype yet: not alive, but not free either.
+	reserved bool
 }
 
 // Table maps entity IDs to their current Record and detects stale handles
@@ -25,8 +28,9 @@ type slot struct {
 // Table is not safe for concurrent use; a World (which owns one) is
 // single-goroutine.
 type Table struct {
-	slots []slot
-	free  []uint32 // LIFO free list of slot indices (most recently freed first)
+	slots    []slot
+	free     []uint32 // LIFO free list of slot indices (most recently freed first)
+	reserved int      // slots handed out by Reserve and not yet filled or freed
 }
 
 // Alloc reserves a slot and returns its handle together with a pointer to its
@@ -66,10 +70,40 @@ func (t *Table) Get(e storage.Entity) (*Record, bool) {
 	return &s.rec, true
 }
 
+// Reserve allocates a slot like Alloc but leaves it without a Record: the
+// handle is not alive (Get reports false) until Fill, and Free releases it.
+func (t *Table) Reserve() storage.Entity {
+	e, _ := t.Alloc()
+	t.slots[e.ID].reserved = true
+	t.reserved++
+	return e
+}
+
+// Reserved reports whether e is a handle from Reserve that has been neither
+// filled nor freed. It never panics.
+func (t *Table) Reserved(e storage.Entity) bool {
+	if e.ID >= uint32(len(t.slots)) {
+		return false
+	}
+	s := &t.slots[e.ID]
+	return s.reserved && s.gen == e.Generation
+}
+
+// Fill turns the reserved handle e into an allocated one and returns its
+// Record for the caller to fill in, as after Alloc. The caller must have
+// confirmed Reserved(e).
+func (t *Table) Fill(e storage.Entity) *Record {
+	s := &t.slots[e.ID]
+	s.reserved = false
+	t.reserved--
+	return &s.rec
+}
+
 // Free releases e's slot, invalidating every handle with its current
 // generation, and makes the slot available for reuse by a later Alloc.
 //
-// The caller must have confirmed e is currently alive (for example via Get);
+// The caller must have confirmed e is currently alive (for example via Get)
+// or reserved;
 // Free doesn't validate e and panics on an out-of-range ID.
 //
 // The generation is incremented so stale handles are detected after reuse. On
@@ -78,6 +112,10 @@ func (t *Table) Get(e storage.Entity) (*Record, bool) {
 // slot 0 — the zero Entity must never be alive.
 func (t *Table) Free(e storage.Entity) {
 	s := &t.slots[e.ID]
+	if s.reserved {
+		s.reserved = false
+		t.reserved--
+	}
 	s.gen++
 	if s.gen == 0 {
 		s.gen = 1
@@ -86,5 +124,6 @@ func (t *Table) Free(e storage.Entity) {
 	t.free = append(t.free, e.ID)
 }
 
-// Len returns the number of currently live entities.
-func (t *Table) Len() int { return len(t.slots) - len(t.free) }
+// Len returns the number of currently live entities; reserved slots don't
+// count.
+func (t *Table) Len() int { return len(t.slots) - len(t.free) - t.reserved }

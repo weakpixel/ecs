@@ -83,10 +83,21 @@ for e, c := range view.Each() {
 | Method | Effect when applied |
 | --- | --- |
 | `Spawn(values ...any)` | `w.NewEntity(values...)`. The slice is not copied. |
-| `Despawn(e)` | `w.DeleteEntity(e)`, skipped if `e` is no longer alive (queueing it twice is harmless). |
+| `SpawnReserved(e, values ...any)` | `w.SpawnReserved(e, values...)` for `e` from `w.ReserveEntity()`, skipped if `e` is no longer reserved. The slice is not copied. |
+| `Despawn(e)` | `w.DeleteEntity(e)`, skipped if `e` is neither alive nor reserved (queueing it twice is harmless). A reserved `e` is released. |
 | `Do(fn)` | Calls `fn(w)`. Use it for `SetComp`, `RemoveComp` and other changes. |
 | `Apply(w)` | Runs the queue in order and empties it. Commands queued by a `Do` callback run in the same call. |
 | `Len()` | Number of queued commands. |
+
+A system that needs the entity of a spawn it queues, to store it or to queue more changes for it, reserves the handle first. `ReserveEntity` is allowed while a view iterates (see [api-low-level.md](api-low-level.md#reserved-entities)):
+
+```go
+for _, p := range pos.Each() {
+	e := ctx.World.ReserveEntity()
+	ctx.Commands.SpawnReserved(e, Position{X: p.X, Y: p.Y})
+	ctx.Commands.Do(func(w *ecs.World) { w.SetComp(e, Velocity{X: 1}) })
+}
+```
 
 `Schedule.Run` calls `Apply` for you. Call it yourself only if you use `Commands` without a `Schedule`, and never while a view is iterating.
 

@@ -27,6 +27,7 @@ Plus the world's `revision` counter and a set of reused scratch buffers. Views (
 - A `[]slot` indexed by `EntityID`; a slot holds the generation and a `Record` (archetype pointer and row). A nil archetype means the slot is free.
 - **Generation starts at 1** and increments on delete, so the zero `Entity{}` is never alive and works as "no entity". On wrap from `MaxUint32` it skips back to 1, never 0.
 - **LIFO free list.** The most recently freed slot is reused first, which keeps the table compact under churn.
+- **Reserved slots.** `ReserveEntity` takes a slot without a record and flags it reserved, so `IsAlive` stays false and the free list never hands the slot out. It touches no archetype, which is why a system may reserve while a view iterates and give the handle to a queued spawn.
 - `IsAlive` checks bounds, the archetype and the generation and never panics; every other use of a bad handle panics with `ecs: invalid or stale entity: {ID:3 Generation:2}`.
 
 ## Archetypes and columns
