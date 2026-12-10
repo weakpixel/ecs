@@ -37,8 +37,33 @@ posID := ecs.RegisterComp[Position]() // ComponentID, stable for the process
 | Function | Description |
 | --- | --- |
 | `RegisterComp[T]() ComponentID` | Registers `T` if needed and returns its ID. Idempotent, so it is also the way to look up an ID. Panics if `T` is not a struct or the registry is full (4096 components). |
+| `RegisterCompType(t reflect.Type) ComponentID` | `RegisterComp` for a type known only at run time. Same contract and panics (a `nil` `t` panics as a non-struct). `RegisterComp[T]()` and `RegisterCompType(reflect.TypeFor[T]())` return the same ID in either order. |
 
-The [generic API](api-generic.md) registers types on first use. The low-level API cannot know a type statically: before you pass a value to `NewEntity`/`SetComp` or use an ID, the type must have been registered, either by `RegisterComp` or by any earlier generic call with that type. IDs are dense, start at 0, are assigned in registration order and never reused. They are not stable across processes; don't persist them. Registering an already registered type returns its ID before any check, so a full registry still resolves existing types.
+The [generic API](api-generic.md) registers types on first use. The low-level API cannot know a type statically: before you pass a value to `NewEntity`/`SetComp` or use an ID, the type must have been registered, either by `RegisterComp`, `RegisterCompType` or any earlier generic call with that type. IDs are dense, start at 0, are assigned in registration order and never reused. They are not stable across processes; don't persist them. Registering an already registered type returns its ID before any check, so a full registry still resolves existing types.
+
+### Component types built at run time
+
+`RegisterCompType` registers a struct type that exists only as a `reflect.Type`, for example one built with `reflect.StructOf` from a schema.
+Such a type works with the whole low-level API: values go in as `t` values boxed in `any`, and `GetComp`, `GetCompOrNil` and `Query` return `*t` boxed in `any`.
+The costs are those of any other type: `GetComp`, `GetCompOrNil`, `HasComp` and an in-place `SetComp` allocate nothing.
+
+```go
+health := reflect.StructOf([]reflect.StructField{
+	{Name: "HP", Type: reflect.TypeFor[int]()},
+})
+healthID := ecs.RegisterCompType(health)
+
+v := reflect.New(health).Elem()
+v.Field(0).SetInt(10)
+e := world.NewEntity(v.Interface())
+
+hp := reflect.ValueOf(world.GetComp(e, healthID)).Elem().Field(0)
+hp.SetInt(hp.Int() - 1) // writes into the world
+```
+
+The generic API needs the type statically, so it can't name a type built at run time.
+A Go type registered with `RegisterCompType` before `RegisterComp` works in both, as long as no world stored a value of it before its first generic use; otherwise that use panics with `ecs: component already stored in a runtime column`.
+Register a type you also use statically with `RegisterComp` first, for example in a package-level variable.
 
 ## World
 
@@ -188,8 +213,9 @@ The API panics on programmer errors instead of returning errors. Each message st
 
 | Message | Cause |
 | --- | --- |
-| `ecs: component must be a non-pointer struct: <type>` | `RegisterComp` or first generic use with a non-struct `T`; a pointer value passed to `NewEntity` or `SetComp` (detail `<nil>` for a `nil` value). |
+| `ecs: component must be a non-pointer struct: <type>` | `RegisterComp` or first generic use with a non-struct `T`, `RegisterCompType` with a `nil` or non-struct type; a pointer value passed to `NewEntity` or `SetComp` (detail `<nil>` for a `nil` value). |
 | `ecs: component registry capacity exceeded: max 4096` | More than 4096 registered components. |
+| `ecs: component already stored in a runtime column: <type>` | First generic use (or `RegisterComp`) of a type that `RegisterCompType` registered first and a world already stores. |
 | `ecs: component not registered: <type> or ComponentID(<id>)` | Low-level API only: `<type>` for a value of an unregistered type (`NewEntity`, `SetComp`), `ComponentID(<id>)` for an unknown ID (`GetComp`, `GetCompOrNil`, `HasComp`, `RemoveComp`, `World.Query`, `Query.Without`). |
 | `ecs: duplicate component` | The same component twice in one `NewEntity`, `SetComp`, `NewViewN` (type parameters, or two `Without` filters) or `World.Query` call, or an ID that `Query.Without` already excludes; detail is the type. |
 | `ecs: component both required and excluded` | `NewViewN` with a `Without[T]` filter for one of its own type parameters, or `Query.Without` with an ID the query requires; detail is the type. |

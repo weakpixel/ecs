@@ -2,6 +2,7 @@ package ecs_test
 
 import (
 	"fmt"
+	"reflect"
 
 	"github.com/weakpixel/ecs"
 )
@@ -15,6 +16,23 @@ func ExampleRegisterComp() {
 	id := ecs.RegisterComp[Position]()
 	fmt.Println(id == ecs.RegisterComp[Position]()) // idempotent
 	// Output: true
+}
+
+func ExampleRegisterCompType() {
+	health := reflect.StructOf([]reflect.StructField{
+		{Name: "HP", Type: reflect.TypeFor[int]()},
+	})
+	healthID := ecs.RegisterCompType(health)
+
+	world := ecs.NewWorld()
+	v := reflect.New(health).Elem()
+	v.Field(0).SetInt(10)
+	e := world.NewEntity(v.Interface())
+
+	hp := reflect.ValueOf(world.GetComp(e, healthID)).Elem().Field(0)
+	hp.SetInt(hp.Int() - 1) // writes into the world
+	fmt.Println(reflect.ValueOf(world.GetComp(e, healthID)).Elem().Field(0).Int())
+	// Output: 9
 }
 
 func ExampleWorld_NewEntity() {
