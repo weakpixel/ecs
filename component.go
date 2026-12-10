@@ -1,6 +1,8 @@
 package ecs
 
 import (
+	"reflect"
+
 	"github.com/weakpixel/ecs/internal/registry"
 	"github.com/weakpixel/ecs/internal/storage"
 )
@@ -26,6 +28,30 @@ var componentRegistry = registry.New(registry.MaxComponents)
 // capacity exceeded: max 4096" when the registry is full.
 func RegisterComp[T any]() ComponentID {
 	return ComponentID(registry.Register[T](componentRegistry))
+}
+
+// RegisterCompType registers the component type t if needed and returns its
+// ID. It is RegisterComp for a type known only at run time, for example one
+// built with reflect.StructOf from a schema, and has the same contract, cost
+// and panics. The two agree: RegisterComp[T]() and
+// RegisterCompType(reflect.TypeFor[T]()) return the same ID, whichever comes
+// first.
+//
+// A type it registers first is stored in reflect-backed columns and is used
+// through the low-level API: NewEntity, SetComp, GetComp, GetCompOrNil,
+// HasComp, RemoveComp and Query take its values (as t values boxed in any) and
+// return pointers to them (as *t boxed in any), with the costs of any other
+// type. The generic API (views, GetComp[T] and the rest) needs typed columns:
+// naming such a type there, which registers it through RegisterComp, switches
+// it to typed columns if no world has stored it yet, and otherwise panics with
+// "ecs: component already stored in a runtime column: <type>". Register a
+// type that is also used statically with RegisterComp first.
+//
+// It panics with "ecs: component must be a non-pointer struct: <type>" when t
+// is nil or not a struct (pointers included), and with "ecs: component
+// registry capacity exceeded: max 4096" when the registry is full.
+func RegisterCompType(t reflect.Type) ComponentID {
+	return ComponentID(registry.RegisterType(componentRegistry, t))
 }
 
 // newColumn is the column factory handed to storage.NewIndex. It panics with

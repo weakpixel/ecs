@@ -184,3 +184,152 @@ func TestAllocsRegisteredLookup(t *testing.T) {
 	}
 	_ = fmt.Sprint(sink)
 }
+
+// runtimeStruct is a struct type built at run time.
+var runtimeStruct = reflect.StructOf([]reflect.StructField{
+	{Name: "HP", Type: reflect.TypeFor[int]()},
+	{Name: "Name", Type: reflect.TypeFor[string]()},
+})
+
+func TestRegisterType(t *testing.T) {
+	t.Run("DenseAndIdempotent", func(t *testing.T) {
+		r := New(MaxComponents)
+		Register[posC](r)
+		id := RegisterType(r, runtimeStruct)
+		if id != 1 || RegisterType(r, runtimeStruct) != 1 {
+			t.Fatalf("RegisterType = %d, want 1 twice", id)
+		}
+		if got, ok := r.Lookup(runtimeStruct); !ok || got != id {
+			t.Fatalf("Lookup = %d, %v", got, ok)
+		}
+		info := r.Info(id)
+		if info.Type != runtimeStruct {
+			t.Fatalf("Info.Type = %v", info.Type)
+		}
+		if _, ok := info.NewColumn().(*storage.ReflectColumn); !ok {
+			t.Fatalf("runtime type column is %T, want *storage.ReflectColumn", info.NewColumn())
+		}
+	})
+
+	t.Run("TypedFirst", func(t *testing.T) {
+		r := New(MaxComponents)
+		id := Register[nameC](r)
+		if got := RegisterType(r, reflect.TypeFor[nameC]()); got != id {
+			t.Fatalf("RegisterType after Register = %d, want %d", got, id)
+		}
+		if _, ok := r.Info(id).NewColumn().(*storage.TypedColumn[nameC]); !ok {
+			t.Fatal("a type registered by Register must keep its TypedColumn")
+		}
+	})
+
+	t.Run("RuntimeFirstUpgrades", func(t *testing.T) {
+		r := New(MaxComponents)
+		id := RegisterType(r, reflect.TypeFor[nameC]())
+		if got := Register[nameC](r); got != id {
+			t.Fatalf("Register after RegisterType = %d, want %d", got, id)
+		}
+		if _, ok := r.Info(id).NewColumn().(*storage.TypedColumn[nameC]); !ok {
+			t.Fatal("Register must upgrade an unused runtime entry to TypedColumn")
+		}
+		if r.Len() != 1 {
+			t.Fatalf("Len = %d, want 1", r.Len())
+		}
+	})
+
+	t.Run("RuntimeFirstStillWorksForOldFactory", func(t *testing.T) {
+		// A factory read before the upgrade follows it instead of making a
+		// ReflectColumn that typed code couldn't use.
+		r := New(MaxComponents)
+		id := RegisterType(r, reflect.TypeFor[nameC]())
+		stale := r.Info(id).NewColumn
+		Register[nameC](r)
+		if _, ok := stale().(*storage.TypedColumn[nameC]); !ok {
+			t.Fatal("stale runtime factory must build the typed column after an upgrade")
+		}
+	})
+
+	t.Run("RuntimeColumnBlocksUpgrade", func(t *testing.T) {
+		r := New(MaxComponents)
+		id := RegisterType(r, reflect.TypeFor[nameC]())
+		r.Info(id).NewColumn()
+		mustPanic(t, "ecs: component already stored in a runtime column: registry.nameC", func() { Register[nameC](r) })
+		if _, ok := r.Info(id).NewColumn().(*storage.ReflectColumn); !ok {
+			t.Fatal("a failed upgrade must leave the runtime entry")
+		}
+	})
+
+	t.Run("Panics", func(t *testing.T) {
+		r := New(1)
+		tests := []struct {
+			name string
+			typ  reflect.Type
+			want string
+		}{
+			{"nil", nil, "ecs: component must be a non-pointer struct: <nil>"},
+			{"int", reflect.TypeFor[int](), "ecs: component must be a non-pointer struct: int"},
+			{"pointer", reflect.PointerTo(runtimeStruct), "ecs: component must be a non-pointer struct: *struct"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				mustPanic(t, tt.want, func() { RegisterType(r, tt.typ) })
+			})
+		}
+		RegisterType(r, runtimeStruct)
+		mustPanic(t, "ecs: component registry capacity exceeded: max 1", func() { RegisterType(r, reflect.TypeFor[posC]()) })
+		if got := RegisterType(r, runtimeStruct); got != 0 {
+			t.Fatalf("existing type after cap = %d, want 0", got)
+		}
+	})
+}
+
+func TestConcurrentRegisterBothWays(t *testing.T) {
+	r := New(MaxComponents)
+	regs := []func() storage.CompID{
+		func() storage.CompID { return Register[posC](r) },
+		func() storage.CompID { return RegisterType(r, reflect.TypeFor[posC]()) },
+		func() storage.CompID { return Register[velC](r) },
+		func() storage.CompID { return RegisterType(r, reflect.TypeFor[velC]()) },
+		func() storage.CompID { return RegisterType(r, runtimeStruct) },
+	}
+	const workers = 64
+	got := make([][]storage.CompID, workers)
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() {
+			got[w] = make([]storage.CompID, len(regs))
+			for _, i := range rand.Perm(len(regs)) {
+				got[w][i] = regs[i]()
+			}
+		})
+	}
+	wg.Wait()
+	for w := range workers {
+		if got[w][0] != got[w][1] || got[w][2] != got[w][3] {
+			t.Fatalf("worker %d: Register and RegisterType disagree: %v", w, got[w])
+		}
+		for i := range regs {
+			if got[w][i] != got[0][i] {
+				t.Fatalf("worker %d type %d: ID %d, worker 0 got %d", w, i, got[w][i], got[0][i])
+			}
+		}
+	}
+	if r.Len() != 3 {
+		t.Fatalf("Len = %d, want 3", r.Len())
+	}
+	for _, typ := range []reflect.Type{reflect.TypeFor[posC](), reflect.TypeFor[velC]()} {
+		id, _ := r.Lookup(typ)
+		if _, ok := r.Info(id).NewColumn().(*storage.ReflectColumn); ok {
+			t.Fatalf("%v: a type also registered by Register must end with a TypedColumn", typ)
+		}
+	}
+}
+
+func TestAllocsRegisterType(t *testing.T) {
+	r := New(MaxComponents)
+	RegisterType(r, runtimeStruct)
+	var sink storage.CompID
+	if n := testing.AllocsPerRun(100, func() { sink = RegisterType(r, runtimeStruct) }); n != 0 {
+		t.Errorf("RegisterType of a registered type: %v allocs, want 0", n)
+	}
+	_ = fmt.Sprint(sink)
+}

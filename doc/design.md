@@ -20,6 +20,8 @@ Plus the world's `revision` counter and a set of reused scratch buffers. Views (
 - **Process-global, not per World.** Callers, generated code among them, register components in package-level variables (`var CID_Health = ecs.RegisterComp[Health]()`), before any world exists, and IDs must agree between worlds so one `View` type works on all of them.
 - **Copy-on-write.** Reads (the hot path: every `GetComp[T]` resolves `T`'s ID) are one atomic load of an immutable snapshot plus a map lookup, with no lock and no allocation. Registering a new type takes a mutex and copies the snapshot. This makes concurrent `RegisterComp` from package `init`s and parallel tests safe.
 - **The column factory** is captured inside `RegisterComp[T]` (`func() Column { return &TypedColumn[T]{} }`). It is the only place the concrete `T` is known for values that later arrive as `any` or as a `ComponentID`.
+- **Types known only at run time** (`RegisterCompType`) have no `T` to capture, so their factory makes a `ReflectColumn`: a real slice of the type (`reflect.New(reflect.SliceOf(t)).Elem()`), so the GC still sees its pointers. It is held as an addressable `reflect.Value` and grown with `SetLen` and `Grow` in place; `reflect.Append` would copy the slice header to the heap on every call. `PtrAny` returns `Index(row).Addr().Interface()`, a pointer in an interface, so low-level access stays allocation-free.
+- **Only types registered first at run time get a `ReflectColumn`.** The typed fast paths assert `*TypedColumn[T]`, so `RegisterComp[T]` on a runtime entry swaps in the typed factory. That is safe only while no `ReflectColumn` of the type exists, which an atomic per-entry state (unused, reflect, sealed) decides once; after that the generic use panics instead of failing a type assertion in a hot path. Views and generic access never see a `ReflectColumn`, so they keep their cost.
 - **IDs** are dense `uint16`s in registration order, capped at 4096, never reused, and not stable across processes (don't persist them). Re-registering returns the existing ID before any check, so a full registry still resolves known types.
 
 ## Entities
@@ -32,7 +34,7 @@ Plus the world's `revision` counter and a set of reused scratch buffers. Views (
 
 ## Archetypes and columns
 
-- **Columns are `[]T`** (`TypedColumn[T]`) behind a small `Column` interface. Components may hold pointers, strings and slices, and the GC must see them, so there is no `[]byte` + `unsafe` storage. Typed fast paths assert the concrete column.
+- **Columns are `[]T`** (`TypedColumn[T]`, or `ReflectColumn` for [types known only at run time](#component-registry)) behind a small `Column` interface. Components may hold pointers, strings and slices, and the GC must see them, so there is no `[]byte` + `unsafe` storage. Typed fast paths assert the concrete column.
 - **Swap-remove.** Deleting or moving a row moves the last row into the hole and zeroes the vacated element (so the GC doesn't keep references alive). The caller fixes the record of the entity that was swapped.
 - **Archetypes are never deleted.** The index is an append-only `[]*Archetype`; empty archetypes stay. This keeps archetype pointers stable for view caches and spawners, and lets queries scan incrementally.
 - **Lookup by component set** goes through a map keyed by the sorted IDs encoded as a string, built in a stack buffer (`m[string(buf)]` does not allocate), so a hit is free. Single-component add and remove transitions are cached per archetype as edges (`WithAdded`, `WithRemoved`).
