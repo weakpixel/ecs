@@ -65,6 +65,9 @@ func TestColumn(t *testing.T) {
 		if c.data[1].X != 9 {
 			t.Error("Ptr does not alias storage")
 		}
+		if rows := c.Rows(); len(rows) != 3 || &rows[1] != c.Ptr(1) {
+			t.Error("Rows does not alias storage")
+		}
 	})
 	t.Run("AppendZeroIsZero", func(t *testing.T) {
 		c := NewTypedColumn[named]()

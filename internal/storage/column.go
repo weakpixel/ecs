@@ -63,6 +63,11 @@ func (c *TypedColumn[T]) SetAny(row int, v any) { c.data[row] = v.(T) }
 // swap-remove on this column. It panics if row is out of range.
 func (c *TypedColumn[T]) Ptr(row int) *T { return &c.data[row] }
 
+// Rows returns every row as a slice that shares the column's memory, for loops
+// over a whole column. It stays valid until the next append or swap-remove on
+// this column, and must not be appended to.
+func (c *TypedColumn[T]) Rows() []T { return c.data }
+
 // PtrAny returns Ptr(row) boxed in any, without allocating.
 func (c *TypedColumn[T]) PtrAny(row int) any { return &c.data[row] }
 
