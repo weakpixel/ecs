@@ -187,10 +187,13 @@ func (v View1[T1]) Each() iter.Seq2[Entity, *T1] {
 				continue
 			}
 			cols[0] = arch.Column(arch.ColumnIndex(st.ids[0]))
-			c1 := cols[0].(*storage.TypedColumn[T1])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rows1 := cols[0].(*storage.TypedColumn[T1]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
-				if !yield(e, c1.Ptr(row)) {
+				e := entityFromStorage(entities[row])
+				if !yield(e, &rows1[row]) {
 					return
 				}
 				if st.world.revision != rev {
@@ -388,13 +391,16 @@ func (v View2[T1, T2]) Each() iter.Seq2[Entity, Components2[T1, T2]] {
 			}
 			cols[0] = arch.Column(arch.ColumnIndex(st.ids[0]))
 			cols[1] = arch.Column(arch.ColumnIndex(st.ids[1]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components2[T1, T2]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -606,15 +612,18 @@ func (v View3[T1, T2, T3]) Each() iter.Seq2[Entity, Components3[T1, T2, T3]] {
 			cols[0] = arch.Column(arch.ColumnIndex(st.ids[0]))
 			cols[1] = arch.Column(arch.ColumnIndex(st.ids[1]))
 			cols[2] = arch.Column(arch.ColumnIndex(st.ids[2]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components3[T1, T2, T3]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
-					Comp3: colComp3.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
+					Comp3: &rowsComp3[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -838,17 +847,20 @@ func (v View4[T1, T2, T3, T4]) Each() iter.Seq2[Entity, Components4[T1, T2, T3, 
 			cols[1] = arch.Column(arch.ColumnIndex(st.ids[1]))
 			cols[2] = arch.Column(arch.ColumnIndex(st.ids[2]))
 			cols[3] = arch.Column(arch.ColumnIndex(st.ids[3]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components4[T1, T2, T3, T4]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
-					Comp3: colComp3.Ptr(row),
-					Comp4: colComp4.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
+					Comp3: &rowsComp3[row],
+					Comp4: &rowsComp4[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -1084,19 +1096,22 @@ func (v View5[T1, T2, T3, T4, T5]) Each() iter.Seq2[Entity, Components5[T1, T2, 
 			cols[2] = arch.Column(arch.ColumnIndex(st.ids[2]))
 			cols[3] = arch.Column(arch.ColumnIndex(st.ids[3]))
 			cols[4] = arch.Column(arch.ColumnIndex(st.ids[4]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components5[T1, T2, T3, T4, T5]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
-					Comp3: colComp3.Ptr(row),
-					Comp4: colComp4.Ptr(row),
-					Comp5: colComp5.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
+					Comp3: &rowsComp3[row],
+					Comp4: &rowsComp4[row],
+					Comp5: &rowsComp5[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -1344,21 +1359,24 @@ func (v View6[T1, T2, T3, T4, T5, T6]) Each() iter.Seq2[Entity, Components6[T1, 
 			cols[3] = arch.Column(arch.ColumnIndex(st.ids[3]))
 			cols[4] = arch.Column(arch.ColumnIndex(st.ids[4]))
 			cols[5] = arch.Column(arch.ColumnIndex(st.ids[5]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components6[T1, T2, T3, T4, T5, T6]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
-					Comp3: colComp3.Ptr(row),
-					Comp4: colComp4.Ptr(row),
-					Comp5: colComp5.Ptr(row),
-					Comp6: colComp6.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
+					Comp3: &rowsComp3[row],
+					Comp4: &rowsComp4[row],
+					Comp5: &rowsComp5[row],
+					Comp6: &rowsComp6[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -1618,23 +1636,26 @@ func (v View7[T1, T2, T3, T4, T5, T6, T7]) Each() iter.Seq2[Entity, Components7[
 			cols[4] = arch.Column(arch.ColumnIndex(st.ids[4]))
 			cols[5] = arch.Column(arch.ColumnIndex(st.ids[5]))
 			cols[6] = arch.Column(arch.ColumnIndex(st.ids[6]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components7[T1, T2, T3, T4, T5, T6, T7]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
-					Comp3: colComp3.Ptr(row),
-					Comp4: colComp4.Ptr(row),
-					Comp5: colComp5.Ptr(row),
-					Comp6: colComp6.Ptr(row),
-					Comp7: colComp7.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
+					Comp3: &rowsComp3[row],
+					Comp4: &rowsComp4[row],
+					Comp5: &rowsComp5[row],
+					Comp6: &rowsComp6[row],
+					Comp7: &rowsComp7[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -1906,25 +1927,28 @@ func (v View8[T1, T2, T3, T4, T5, T6, T7, T8]) Each() iter.Seq2[Entity, Componen
 			cols[5] = arch.Column(arch.ColumnIndex(st.ids[5]))
 			cols[6] = arch.Column(arch.ColumnIndex(st.ids[6]))
 			cols[7] = arch.Column(arch.ColumnIndex(st.ids[7]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components8[T1, T2, T3, T4, T5, T6, T7, T8]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
-					Comp3: colComp3.Ptr(row),
-					Comp4: colComp4.Ptr(row),
-					Comp5: colComp5.Ptr(row),
-					Comp6: colComp6.Ptr(row),
-					Comp7: colComp7.Ptr(row),
-					Comp8: colComp8.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
+					Comp3: &rowsComp3[row],
+					Comp4: &rowsComp4[row],
+					Comp5: &rowsComp5[row],
+					Comp6: &rowsComp6[row],
+					Comp7: &rowsComp7[row],
+					Comp8: &rowsComp8[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -2208,27 +2232,30 @@ func (v View9[T1, T2, T3, T4, T5, T6, T7, T8, T9]) Each() iter.Seq2[Entity, Comp
 			cols[6] = arch.Column(arch.ColumnIndex(st.ids[6]))
 			cols[7] = arch.Column(arch.ColumnIndex(st.ids[7]))
 			cols[8] = arch.Column(arch.ColumnIndex(st.ids[8]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components9[T1, T2, T3, T4, T5, T6, T7, T8, T9]{
-					Comp1: colComp1.Ptr(row),
-					Comp2: colComp2.Ptr(row),
-					Comp3: colComp3.Ptr(row),
-					Comp4: colComp4.Ptr(row),
-					Comp5: colComp5.Ptr(row),
-					Comp6: colComp6.Ptr(row),
-					Comp7: colComp7.Ptr(row),
-					Comp8: colComp8.Ptr(row),
-					Comp9: colComp9.Ptr(row),
+					Comp1: &rowsComp1[row],
+					Comp2: &rowsComp2[row],
+					Comp3: &rowsComp3[row],
+					Comp4: &rowsComp4[row],
+					Comp5: &rowsComp5[row],
+					Comp6: &rowsComp6[row],
+					Comp7: &rowsComp7[row],
+					Comp8: &rowsComp8[row],
+					Comp9: &rowsComp9[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -2524,29 +2551,32 @@ func (v View10[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10]) Each() iter.Seq2[Entity
 			cols[7] = arch.Column(arch.ColumnIndex(st.ids[7]))
 			cols[8] = arch.Column(arch.ColumnIndex(st.ids[8]))
 			cols[9] = arch.Column(arch.ColumnIndex(st.ids[9]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
-			colComp10 := cols[9].(*storage.TypedColumn[T10])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
+			rowsComp10 := cols[9].(*storage.TypedColumn[T10]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components10[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10]{
-					Comp1:  colComp1.Ptr(row),
-					Comp2:  colComp2.Ptr(row),
-					Comp3:  colComp3.Ptr(row),
-					Comp4:  colComp4.Ptr(row),
-					Comp5:  colComp5.Ptr(row),
-					Comp6:  colComp6.Ptr(row),
-					Comp7:  colComp7.Ptr(row),
-					Comp8:  colComp8.Ptr(row),
-					Comp9:  colComp9.Ptr(row),
-					Comp10: colComp10.Ptr(row),
+					Comp1:  &rowsComp1[row],
+					Comp2:  &rowsComp2[row],
+					Comp3:  &rowsComp3[row],
+					Comp4:  &rowsComp4[row],
+					Comp5:  &rowsComp5[row],
+					Comp6:  &rowsComp6[row],
+					Comp7:  &rowsComp7[row],
+					Comp8:  &rowsComp8[row],
+					Comp9:  &rowsComp9[row],
+					Comp10: &rowsComp10[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -2854,31 +2884,34 @@ func (v View11[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11]) Each() iter.Seq2[E
 			cols[8] = arch.Column(arch.ColumnIndex(st.ids[8]))
 			cols[9] = arch.Column(arch.ColumnIndex(st.ids[9]))
 			cols[10] = arch.Column(arch.ColumnIndex(st.ids[10]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
-			colComp10 := cols[9].(*storage.TypedColumn[T10])
-			colComp11 := cols[10].(*storage.TypedColumn[T11])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
+			rowsComp10 := cols[9].(*storage.TypedColumn[T10]).Rows()
+			rowsComp11 := cols[10].(*storage.TypedColumn[T11]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components11[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11]{
-					Comp1:  colComp1.Ptr(row),
-					Comp2:  colComp2.Ptr(row),
-					Comp3:  colComp3.Ptr(row),
-					Comp4:  colComp4.Ptr(row),
-					Comp5:  colComp5.Ptr(row),
-					Comp6:  colComp6.Ptr(row),
-					Comp7:  colComp7.Ptr(row),
-					Comp8:  colComp8.Ptr(row),
-					Comp9:  colComp9.Ptr(row),
-					Comp10: colComp10.Ptr(row),
-					Comp11: colComp11.Ptr(row),
+					Comp1:  &rowsComp1[row],
+					Comp2:  &rowsComp2[row],
+					Comp3:  &rowsComp3[row],
+					Comp4:  &rowsComp4[row],
+					Comp5:  &rowsComp5[row],
+					Comp6:  &rowsComp6[row],
+					Comp7:  &rowsComp7[row],
+					Comp8:  &rowsComp8[row],
+					Comp9:  &rowsComp9[row],
+					Comp10: &rowsComp10[row],
+					Comp11: &rowsComp11[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -3198,33 +3231,36 @@ func (v View12[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12]) Each() iter.S
 			cols[9] = arch.Column(arch.ColumnIndex(st.ids[9]))
 			cols[10] = arch.Column(arch.ColumnIndex(st.ids[10]))
 			cols[11] = arch.Column(arch.ColumnIndex(st.ids[11]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
-			colComp10 := cols[9].(*storage.TypedColumn[T10])
-			colComp11 := cols[10].(*storage.TypedColumn[T11])
-			colComp12 := cols[11].(*storage.TypedColumn[T12])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
+			rowsComp10 := cols[9].(*storage.TypedColumn[T10]).Rows()
+			rowsComp11 := cols[10].(*storage.TypedColumn[T11]).Rows()
+			rowsComp12 := cols[11].(*storage.TypedColumn[T12]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components12[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12]{
-					Comp1:  colComp1.Ptr(row),
-					Comp2:  colComp2.Ptr(row),
-					Comp3:  colComp3.Ptr(row),
-					Comp4:  colComp4.Ptr(row),
-					Comp5:  colComp5.Ptr(row),
-					Comp6:  colComp6.Ptr(row),
-					Comp7:  colComp7.Ptr(row),
-					Comp8:  colComp8.Ptr(row),
-					Comp9:  colComp9.Ptr(row),
-					Comp10: colComp10.Ptr(row),
-					Comp11: colComp11.Ptr(row),
-					Comp12: colComp12.Ptr(row),
+					Comp1:  &rowsComp1[row],
+					Comp2:  &rowsComp2[row],
+					Comp3:  &rowsComp3[row],
+					Comp4:  &rowsComp4[row],
+					Comp5:  &rowsComp5[row],
+					Comp6:  &rowsComp6[row],
+					Comp7:  &rowsComp7[row],
+					Comp8:  &rowsComp8[row],
+					Comp9:  &rowsComp9[row],
+					Comp10: &rowsComp10[row],
+					Comp11: &rowsComp11[row],
+					Comp12: &rowsComp12[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -3556,35 +3592,38 @@ func (v View13[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13]) Each() i
 			cols[10] = arch.Column(arch.ColumnIndex(st.ids[10]))
 			cols[11] = arch.Column(arch.ColumnIndex(st.ids[11]))
 			cols[12] = arch.Column(arch.ColumnIndex(st.ids[12]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
-			colComp10 := cols[9].(*storage.TypedColumn[T10])
-			colComp11 := cols[10].(*storage.TypedColumn[T11])
-			colComp12 := cols[11].(*storage.TypedColumn[T12])
-			colComp13 := cols[12].(*storage.TypedColumn[T13])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
+			rowsComp10 := cols[9].(*storage.TypedColumn[T10]).Rows()
+			rowsComp11 := cols[10].(*storage.TypedColumn[T11]).Rows()
+			rowsComp12 := cols[11].(*storage.TypedColumn[T12]).Rows()
+			rowsComp13 := cols[12].(*storage.TypedColumn[T13]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components13[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13]{
-					Comp1:  colComp1.Ptr(row),
-					Comp2:  colComp2.Ptr(row),
-					Comp3:  colComp3.Ptr(row),
-					Comp4:  colComp4.Ptr(row),
-					Comp5:  colComp5.Ptr(row),
-					Comp6:  colComp6.Ptr(row),
-					Comp7:  colComp7.Ptr(row),
-					Comp8:  colComp8.Ptr(row),
-					Comp9:  colComp9.Ptr(row),
-					Comp10: colComp10.Ptr(row),
-					Comp11: colComp11.Ptr(row),
-					Comp12: colComp12.Ptr(row),
-					Comp13: colComp13.Ptr(row),
+					Comp1:  &rowsComp1[row],
+					Comp2:  &rowsComp2[row],
+					Comp3:  &rowsComp3[row],
+					Comp4:  &rowsComp4[row],
+					Comp5:  &rowsComp5[row],
+					Comp6:  &rowsComp6[row],
+					Comp7:  &rowsComp7[row],
+					Comp8:  &rowsComp8[row],
+					Comp9:  &rowsComp9[row],
+					Comp10: &rowsComp10[row],
+					Comp11: &rowsComp11[row],
+					Comp12: &rowsComp12[row],
+					Comp13: &rowsComp13[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -3928,37 +3967,40 @@ func (v View14[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14]) Eac
 			cols[11] = arch.Column(arch.ColumnIndex(st.ids[11]))
 			cols[12] = arch.Column(arch.ColumnIndex(st.ids[12]))
 			cols[13] = arch.Column(arch.ColumnIndex(st.ids[13]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
-			colComp10 := cols[9].(*storage.TypedColumn[T10])
-			colComp11 := cols[10].(*storage.TypedColumn[T11])
-			colComp12 := cols[11].(*storage.TypedColumn[T12])
-			colComp13 := cols[12].(*storage.TypedColumn[T13])
-			colComp14 := cols[13].(*storage.TypedColumn[T14])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
+			rowsComp10 := cols[9].(*storage.TypedColumn[T10]).Rows()
+			rowsComp11 := cols[10].(*storage.TypedColumn[T11]).Rows()
+			rowsComp12 := cols[11].(*storage.TypedColumn[T12]).Rows()
+			rowsComp13 := cols[12].(*storage.TypedColumn[T13]).Rows()
+			rowsComp14 := cols[13].(*storage.TypedColumn[T14]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components14[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14]{
-					Comp1:  colComp1.Ptr(row),
-					Comp2:  colComp2.Ptr(row),
-					Comp3:  colComp3.Ptr(row),
-					Comp4:  colComp4.Ptr(row),
-					Comp5:  colComp5.Ptr(row),
-					Comp6:  colComp6.Ptr(row),
-					Comp7:  colComp7.Ptr(row),
-					Comp8:  colComp8.Ptr(row),
-					Comp9:  colComp9.Ptr(row),
-					Comp10: colComp10.Ptr(row),
-					Comp11: colComp11.Ptr(row),
-					Comp12: colComp12.Ptr(row),
-					Comp13: colComp13.Ptr(row),
-					Comp14: colComp14.Ptr(row),
+					Comp1:  &rowsComp1[row],
+					Comp2:  &rowsComp2[row],
+					Comp3:  &rowsComp3[row],
+					Comp4:  &rowsComp4[row],
+					Comp5:  &rowsComp5[row],
+					Comp6:  &rowsComp6[row],
+					Comp7:  &rowsComp7[row],
+					Comp8:  &rowsComp8[row],
+					Comp9:  &rowsComp9[row],
+					Comp10: &rowsComp10[row],
+					Comp11: &rowsComp11[row],
+					Comp12: &rowsComp12[row],
+					Comp13: &rowsComp13[row],
+					Comp14: &rowsComp14[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -4314,39 +4356,42 @@ func (v View15[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14, T15]
 			cols[12] = arch.Column(arch.ColumnIndex(st.ids[12]))
 			cols[13] = arch.Column(arch.ColumnIndex(st.ids[13]))
 			cols[14] = arch.Column(arch.ColumnIndex(st.ids[14]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
-			colComp10 := cols[9].(*storage.TypedColumn[T10])
-			colComp11 := cols[10].(*storage.TypedColumn[T11])
-			colComp12 := cols[11].(*storage.TypedColumn[T12])
-			colComp13 := cols[12].(*storage.TypedColumn[T13])
-			colComp14 := cols[13].(*storage.TypedColumn[T14])
-			colComp15 := cols[14].(*storage.TypedColumn[T15])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
+			rowsComp10 := cols[9].(*storage.TypedColumn[T10]).Rows()
+			rowsComp11 := cols[10].(*storage.TypedColumn[T11]).Rows()
+			rowsComp12 := cols[11].(*storage.TypedColumn[T12]).Rows()
+			rowsComp13 := cols[12].(*storage.TypedColumn[T13]).Rows()
+			rowsComp14 := cols[13].(*storage.TypedColumn[T14]).Rows()
+			rowsComp15 := cols[14].(*storage.TypedColumn[T15]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components15[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14, T15]{
-					Comp1:  colComp1.Ptr(row),
-					Comp2:  colComp2.Ptr(row),
-					Comp3:  colComp3.Ptr(row),
-					Comp4:  colComp4.Ptr(row),
-					Comp5:  colComp5.Ptr(row),
-					Comp6:  colComp6.Ptr(row),
-					Comp7:  colComp7.Ptr(row),
-					Comp8:  colComp8.Ptr(row),
-					Comp9:  colComp9.Ptr(row),
-					Comp10: colComp10.Ptr(row),
-					Comp11: colComp11.Ptr(row),
-					Comp12: colComp12.Ptr(row),
-					Comp13: colComp13.Ptr(row),
-					Comp14: colComp14.Ptr(row),
-					Comp15: colComp15.Ptr(row),
+					Comp1:  &rowsComp1[row],
+					Comp2:  &rowsComp2[row],
+					Comp3:  &rowsComp3[row],
+					Comp4:  &rowsComp4[row],
+					Comp5:  &rowsComp5[row],
+					Comp6:  &rowsComp6[row],
+					Comp7:  &rowsComp7[row],
+					Comp8:  &rowsComp8[row],
+					Comp9:  &rowsComp9[row],
+					Comp10: &rowsComp10[row],
+					Comp11: &rowsComp11[row],
+					Comp12: &rowsComp12[row],
+					Comp13: &rowsComp13[row],
+					Comp14: &rowsComp14[row],
+					Comp15: &rowsComp15[row],
 				}
 				if !yield(e, comp) {
 					return
@@ -4714,41 +4759,44 @@ func (v View16[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14, T15,
 			cols[13] = arch.Column(arch.ColumnIndex(st.ids[13]))
 			cols[14] = arch.Column(arch.ColumnIndex(st.ids[14]))
 			cols[15] = arch.Column(arch.ColumnIndex(st.ids[15]))
-			colComp1 := cols[0].(*storage.TypedColumn[T1])
-			colComp2 := cols[1].(*storage.TypedColumn[T2])
-			colComp3 := cols[2].(*storage.TypedColumn[T3])
-			colComp4 := cols[3].(*storage.TypedColumn[T4])
-			colComp5 := cols[4].(*storage.TypedColumn[T5])
-			colComp6 := cols[5].(*storage.TypedColumn[T6])
-			colComp7 := cols[6].(*storage.TypedColumn[T7])
-			colComp8 := cols[7].(*storage.TypedColumn[T8])
-			colComp9 := cols[8].(*storage.TypedColumn[T9])
-			colComp10 := cols[9].(*storage.TypedColumn[T10])
-			colComp11 := cols[10].(*storage.TypedColumn[T11])
-			colComp12 := cols[11].(*storage.TypedColumn[T12])
-			colComp13 := cols[12].(*storage.TypedColumn[T13])
-			colComp14 := cols[13].(*storage.TypedColumn[T14])
-			colComp15 := cols[14].(*storage.TypedColumn[T15])
-			colComp16 := cols[15].(*storage.TypedColumn[T16])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rowsComp1 := cols[0].(*storage.TypedColumn[T1]).Rows()
+			rowsComp2 := cols[1].(*storage.TypedColumn[T2]).Rows()
+			rowsComp3 := cols[2].(*storage.TypedColumn[T3]).Rows()
+			rowsComp4 := cols[3].(*storage.TypedColumn[T4]).Rows()
+			rowsComp5 := cols[4].(*storage.TypedColumn[T5]).Rows()
+			rowsComp6 := cols[5].(*storage.TypedColumn[T6]).Rows()
+			rowsComp7 := cols[6].(*storage.TypedColumn[T7]).Rows()
+			rowsComp8 := cols[7].(*storage.TypedColumn[T8]).Rows()
+			rowsComp9 := cols[8].(*storage.TypedColumn[T9]).Rows()
+			rowsComp10 := cols[9].(*storage.TypedColumn[T10]).Rows()
+			rowsComp11 := cols[10].(*storage.TypedColumn[T11]).Rows()
+			rowsComp12 := cols[11].(*storage.TypedColumn[T12]).Rows()
+			rowsComp13 := cols[12].(*storage.TypedColumn[T13]).Rows()
+			rowsComp14 := cols[13].(*storage.TypedColumn[T14]).Rows()
+			rowsComp15 := cols[14].(*storage.TypedColumn[T15]).Rows()
+			rowsComp16 := cols[15].(*storage.TypedColumn[T16]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components16[T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16]{
-					Comp1:  colComp1.Ptr(row),
-					Comp2:  colComp2.Ptr(row),
-					Comp3:  colComp3.Ptr(row),
-					Comp4:  colComp4.Ptr(row),
-					Comp5:  colComp5.Ptr(row),
-					Comp6:  colComp6.Ptr(row),
-					Comp7:  colComp7.Ptr(row),
-					Comp8:  colComp8.Ptr(row),
-					Comp9:  colComp9.Ptr(row),
-					Comp10: colComp10.Ptr(row),
-					Comp11: colComp11.Ptr(row),
-					Comp12: colComp12.Ptr(row),
-					Comp13: colComp13.Ptr(row),
-					Comp14: colComp14.Ptr(row),
-					Comp15: colComp15.Ptr(row),
-					Comp16: colComp16.Ptr(row),
+					Comp1:  &rowsComp1[row],
+					Comp2:  &rowsComp2[row],
+					Comp3:  &rowsComp3[row],
+					Comp4:  &rowsComp4[row],
+					Comp5:  &rowsComp5[row],
+					Comp6:  &rowsComp6[row],
+					Comp7:  &rowsComp7[row],
+					Comp8:  &rowsComp8[row],
+					Comp9:  &rowsComp9[row],
+					Comp10: &rowsComp10[row],
+					Comp11: &rowsComp11[row],
+					Comp12: &rowsComp12[row],
+					Comp13: &rowsComp13[row],
+					Comp14: &rowsComp14[row],
+					Comp15: &rowsComp15[row],
+					Comp16: &rowsComp16[row],
 				}
 				if !yield(e, comp) {
 					return

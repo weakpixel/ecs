@@ -188,10 +188,13 @@ func (v View1[T1]) Each() iter.Seq2[Entity, *T1] {
 				continue
 			}
 			cols[0] = arch.Column(arch.ColumnIndex(st.ids[0]))
-			c1 := cols[0].(*storage.TypedColumn[T1])
+			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+			rows1 := cols[0].(*storage.TypedColumn[T1]).Rows()
 			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
-				if !yield(e, c1.Ptr(row)) {
+				e := entityFromStorage(entities[row])
+				if !yield(e, &rows1[row]) {
 					return
 				}
 				if st.world.revision != rev {
@@ -239,11 +242,14 @@ func (v View{{.N}}[{{.TypeParams}}]) Each() iter.Seq2[Entity, Components{{.N}}[{
 				continue
 			}
 {{range $i, $f := .Fields}}			cols[{{$i}}] = arch.Column(arch.ColumnIndex(st.ids[{{$i}}]))
-{{end}}{{range $i, $f := .Fields}}			col{{$f.Comp}} := cols[{{$i}}].(*storage.TypedColumn[{{$f.Name}}])
+{{end}}			// Plain slices, not accessor calls per row: the compiler does not
+			// inline those calls here, and they cost a third of a small loop.
+			entities := arch.Entities()
+{{range $i, $f := .Fields}}			rows{{$f.Comp}} := cols[{{$i}}].(*storage.TypedColumn[{{$f.Name}}]).Rows()
 {{end}}			for row := range n {
-				e := entityFromStorage(arch.Entity(row))
+				e := entityFromStorage(entities[row])
 				comp := Components{{.N}}[{{.TypeParams}}]{
-{{range .Fields}}					{{.Comp}}: col{{.Comp}}.Ptr(row),
+{{range .Fields}}					{{.Comp}}: &rows{{.Comp}}[row],
 {{end}}				}
 				if !yield(e, comp) {
 					return
